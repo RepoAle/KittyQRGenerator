@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitty QR Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #080e1c;
+  --surface: #0f1929;
+  --surface2: #162035;
+  --border: #1e3058;
+  --text: #d4e4ff;
+  --muted: #5a7aaa;
+  --accent: #4a8fff;
+  --accent-dim: #2563eb;
+  --accent-bg: rgba(74,143,255,0.10);
+  --accent-glow: rgba(74,143,255,0.18);
+  --radius: 10px;
+  --input-bg: #070d1a;
+  --cat-opacity: 0.13;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #eef4ff;
+    --surface: #ffffff;
+    --surface2: #f0f6ff;
+    --border: #bdd0f5;
+    --text: #0c1e42;
+    --muted: #5a78aa;
+    --accent: #2563eb;
+    --accent-dim: #1d4ed8;
+    --accent-bg: rgba(37,99,235,0.08);
+    --accent-glow: rgba(37,99,235,0.14);
+    --input-bg: #f7f9ff;
+    --cat-opacity: 0.09;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2rem 1rem 4rem;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.cat-bg {
+  position: fixed;
+  bottom: 0;
+  right: -10px;
+  opacity: var(--cat-opacity);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  width: 100%;
+  max-width: 520px;
+  position: relative;
+  z-index: 1;
+}
+
+.header {
+  margin-bottom: 1.75rem;
+}
+
+.header h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+
+.header p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 1.25rem;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.tab-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.field { margin-bottom: 1rem; }
+.field:last-child { margin-bottom: 0; }
+
+.field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 14px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%235a7aaa' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+  cursor: pointer;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.row { display: flex; gap: 10px; }
+.row .field { flex: 1; }
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+
+.toggle-label { font-size: 13px; color: var(--muted); }
+
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.toggle input { opacity: 0; width: 0; height: 0; }
+
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  transition: left 0.2s;
+}
+
+.toggle input:checked + .toggle-track { background: var(--accent); }
+.toggle input:checked ~ .toggle-thumb { left: 19px; }
+
+.generate-btn {
+  width: 100%;
+  padding: 11px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  margin-bottom: 1rem;
+  letter-spacing: 0.1px;
+}
+
+.generate-btn:hover { background: var(--accent-dim); }
+.generate-btn:active { transform: scale(0.98); }
+
+.qr-output {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  display: none;
+}
+
+.qr-output.visible { display: flex; }
+
+#qr-canvas {
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid #d0dff8;
+}
+
+.qr-meta { text-align: center; }
+
+.qr-meta .label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.qr-meta .value {
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 2px;
+  word-break: break-all;
+  max-width: 320px;
+}
+
+.filename-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filename-row label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.filename-row input {
+  width: 100%;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 13px;
+  padding: 7px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.filename-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.action-btn {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.action-btn:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.action-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+.error-msg {
+  font-size: 12px;
+  color: #f87171;
+  margin-top: 5px;
+  display: none;
+}
+
+.color-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.color-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.color-field label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.color-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 10px 5px 6px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.color-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.color-swatch::-webkit-color-swatch-wrapper { padding: 0; border-radius: 4px; }
+.color-swatch::-webkit-color-swatch { border: none; border-radius: 4px; }
+.color-swatch::-moz-color-swatch { border: none; border-radius: 4px; }
+
+.hex-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+  font-family: monospace;
+  letter-spacing: 0.5px;
+  min-width: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- Cat at computer — SVG illustration, decorative background -->
+<div class="cat-bg">
+  <svg width="340" height="380" viewBox="0 0 340 380" xmlns="http://www.w3.org/2000/svg" fill="none">
+    <!-- Desk surface -->
+    <rect x="20" y="290" width="300" height="18" rx="4" fill="#4a8fff"/>
+    <!-- Desk legs -->
+    <rect x="40" y="308" width="14" height="60" rx="3" fill="#4a8fff"/>
+    <rect x="286" y="308" width="14" height="60" rx="3" fill="#4a8fff"/>
+    <!-- Monitor stand -->
+    <rect x="148" y="258" width="14" height="34" rx="3" fill="#4a8fff"/>
+    <rect x="130" y="285" width="50" height="7" rx="3" fill="#4a8fff"/>
+    <!-- Monitor body -->
+    <rect x="60" y="110" width="220" height="152" rx="12" fill="#4a8fff"/>
+    <!-- Monitor screen -->
+    <rect x="72" y="122" width="196" height="128" rx="6" fill="#0a1830"/>
+    <!-- Screen glow lines (code) -->
+    <rect x="86" y="136" width="80" height="5" rx="2" fill="#4a8fff" opacity="0.6"/>
+    <rect x="86" y="148" width="120" height="5" rx="2" fill="#4a8fff" opacity="0.4"/>
+    <rect x="86" y="160" width="60" height="5" rx="2" fill="#4a8fff" opacity="0.5"/>
+    <rect x="96" y="172" width="100" height="5" rx="2" fill="#4a8fff" opacity="0.35"/>
+    <rect x="86" y="184" width="90" height="5" rx="2" fill="#4a8fff" opacity="0.5"/>
+    <rect x="96" y="196" width="50" height="5" rx="2" fill="#4a8fff" opacity="0.3"/>
+    <rect x="86" y="208" width="70" height="5" rx="2" fill="#4a8fff" opacity="0.45"/>
+    <!-- Cursor blink -->
+    <rect x="160" y="208" width="3" height="9" rx="1" fill="#4a8fff"/>
+    <!-- Keyboard -->
+    <rect x="80" y="296" width="130" height="16" rx="4" fill="#4a8fff" opacity="0.7"/>
+    <rect x="85" y="299" width="10" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <rect x="100" y="299" width="10" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <rect x="115" y="299" width="10" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <rect x="130" y="299" width="10" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <rect x="145" y="299" width="10" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <rect x="160" y="299" width="30" height="6" rx="1" fill="#0a1830" opacity="0.5"/>
+    <!-- Coffee mug -->
+    <rect x="228" y="272" width="28" height="32" rx="4" fill="#4a8fff" opacity="0.8"/>
+    <path d="M256 282 Q268 282 268 290 Q268 298 256 298" stroke="#4a8fff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.8"/>
+    <!-- Steam from mug -->
+    <path d="M236 270 Q238 262 234 255" stroke="#4a8fff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.5"/>
+    <path d="M244 268 Q246 260 242 253" stroke="#4a8fff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.4"/>
+    <!-- CAT BODY — sitting on desk in front of keyboard -->
+    <!-- Body -->
+    <ellipse cx="170" cy="260" rx="38" ry="34" fill="#4a8fff"/>
+    <!-- Tail curled to side -->
+    <path d="M208 270 Q230 275 232 258 Q234 244 220 248" stroke="#4a8fff" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <!-- Head -->
+    <ellipse cx="170" cy="212" rx="36" ry="33" fill="#4a8fff"/>
+    <!-- Ears -->
+    <polygon points="138,192 130,165 156,185" fill="#4a8fff"/>
+    <polygon points="202,192 210,165 184,185" fill="#4a8fff"/>
+    <!-- Inner ears -->
+    <polygon points="141,189 136,171 153,184" fill="#4a8fff" opacity="0.45"/>
+    <polygon points="199,189 204,171 187,184" fill="#4a8fff" opacity="0.45"/>
+    <!-- Eyes — looking at screen, slightly wide -->
+    <ellipse cx="158" cy="210" rx="8" ry="9" fill="#0a1830"/>
+    <ellipse cx="182" cy="210" rx="8" ry="9" fill="#0a1830"/>
+    <!-- Eye shine -->
+    <circle cx="161" cy="207" r="2.5" fill="white"/>
+    <circle cx="185" cy="207" r="2.5" fill="white"/>
+    <!-- Nose -->
+    <ellipse cx="170" cy="222" rx="4" ry="3" fill="#4a8fff" opacity="0.5"/>
+    <!-- Mouth -->
+    <path d="M166 225 Q170 229 174 225" stroke="#4a8fff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.6"/>
+    <!-- Whiskers left -->
+    <line x1="138" y1="220" x2="162" y2="222" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+    <line x1="136" y1="226" x2="161" y2="225" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+    <!-- Whiskers right -->
+    <line x1="202" y1="220" x2="178" y2="222" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+    <line x1="204" y1="226" x2="179" y2="225" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+    <!-- Front paws resting on desk edge -->
+    <ellipse cx="152" cy="285" rx="14" ry="9" fill="#4a8fff"/>
+    <ellipse cx="188" cy="285" rx="14" ry="9" fill="#4a8fff"/>
+    <!-- Paw toe lines -->
+    <line x1="147" y1="291" x2="147" y2="287" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+    <line x1="152" y1="292" x2="152" y2="288" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+    <line x1="157" y1="291" x2="157" y2="287" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+    <line x1="183" y1="291" x2="183" y2="287" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+    <line x1="188" y1="292" x2="188" y2="288" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+    <line x1="193" y1="291" x2="193" y2="287" stroke="#4a8fff" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+  </svg>
+</div>
+
+<div class="container">
+  <div class="header">
+    <h1>Kitty QR Generator</h1>
+    <p>Nessuna pubblicità, nessuna registrazione.</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('url')" id="tab-url">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Link / URL
+    </button>
+    <button class="tab-btn" onclick="switchTab('wifi')" id="tab-wifi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+      Wi-Fi
+    </button>
+  </div>
+
+  <!-- URL Tab -->
+  <div id="panel-url" class="card">
+    <div class="field">
+      <label>URL</label>
+      <input type="url" id="url-input" placeholder="https://esempio.com" autocomplete="off" spellcheck="false">
+      <div class="error-msg" id="url-error">Inserisci un URL valido (es. https://...)</div>
+    </div>
+  </div>
+
+  <!-- WiFi Tab -->
+  <div id="panel-wifi" class="card" style="display:none;">
+    <div class="field">
+      <label>Nome rete (SSID)</label>
+      <input type="text" id="wifi-ssid" placeholder="NomeRete" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label>Sicurezza</label>
+      <select id="wifi-sec">
+        <option value="WPA">WPA / WPA2</option>
+        <option value="WEP">WEP</option>
+        <option value="nopass">Aperta</option>
+      </select>
+    </div>
+    <div class="field" id="wifi-pass-field">
+      <label>Password</label>
+      <input type="text" id="wifi-pass" placeholder="Password" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">Rete nascosta</span>
+      <label class="toggle">
+        <input type="checkbox" id="wifi-hidden">
+        <div class="toggle-track"></div>
+        <div class="toggle-thumb"></div>
+      </label>
+    </div>
+  </div>
+
+  <!-- Color pickers -->
+  <div class="card" style="margin-bottom:1rem;">
+    <div class="color-row">
+      <div class="color-field">
+        <label>Colore QR</label>
+        <div class="color-input-wrap">
+          <input type="color" class="color-swatch" id="qr-dark-picker" value="#000000">
+          <input type="text" class="hex-input" id="qr-dark-hex" value="#000000" maxlength="7" placeholder="#000000" spellcheck="false">
+        </div>
+      </div>
+      <div class="color-field">
+        <label>Sfondo QR</label>
+        <div class="color-input-wrap">
+          <input type="color" class="color-swatch" id="qr-light-picker" value="#ffffff">
+          <input type="text" class="hex-input" id="qr-light-hex" value="#ffffff" maxlength="7" placeholder="#ffffff" spellcheck="false">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="generate-btn" onclick="generate()">Genera QR code</button>
+
+  <div class="qr-output" id="qr-output">
+    <div id="qr-canvas"></div>
+    <div class="qr-meta">
+      <div class="label" id="qr-type-label">URL</div>
+      <div class="value" id="qr-value-display"></div>
+    </div>
+    <div class="filename-row">
+      <label>Nome file</label>
+      <input type="text" id="filename-input" placeholder="qrcode" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="action-row">
+      <button class="action-btn" onclick="downloadQR('png-transparent')" title="PNG senza sfondo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        PNG trasparente
+      </button>
+      <button class="action-btn" onclick="downloadQR('jpg')" title="JPG sfondo bianco">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        JPG
+      </button>
+      <button class="action-btn" onclick="downloadQR('svg')" title="SVG vettoriale">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        SVG
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentTab = 'url';
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('panel-url').style.display = tab === 'url' ? 'block' : 'none';
+  document.getElementById('panel-wifi').style.display = tab === 'wifi' ? 'block' : 'none';
+  document.getElementById('tab-url').classList.toggle('active', tab === 'url');
+  document.getElementById('tab-wifi').classList.toggle('active', tab === 'wifi');
+  document.getElementById('qr-output').classList.remove('visible');
+}
+
+document.getElementById('wifi-sec').addEventListener('change', function() {
+  document.getElementById('wifi-pass-field').style.display = this.value === 'nopass' ? 'none' : 'block';
+});
+
+function buildData() {
+  if (currentTab === 'url') {
+    const url = document.getElementById('url-input').value.trim();
+    const err = document.getElementById('url-error');
+    if (!url) { err.style.display = 'block'; err.textContent = 'Inserisci un URL.'; return null; }
+    if (!/^https?:\/\//i.test(url) && !/^mailto:|^tel:/i.test(url)) {
+      err.style.display = 'block'; err.textContent = 'Inserisci un URL valido (es. https://...).'; return null;
+    }
+    err.style.display = 'none';
+    return { data: url, display: url, label: 'URL' };
+  } else {
+    const ssid = document.getElementById('wifi-ssid').value.trim();
+    const sec = document.getElementById('wifi-sec').value;
+    const pass = document.getElementById('wifi-pass').value;
+    const hidden = document.getElementById('wifi-hidden').checked;
+    if (!ssid) { alert('Inserisci il nome della rete (SSID).'); return null; }
+    const esc = s => s.replace(/[\\;,"]/g, c => '\\' + c);
+    const data = `WIFI:T:${sec};S:${esc(ssid)};P:${esc(pass)};H:${hidden ? 'true' : 'false'};;`;
+    return { data, display: ssid, label: 'Rete Wi-Fi' };
+  }
+}
+
+function generate() {
+  const result = buildData();
+  if (!result) return;
+  const darkColor = document.getElementById('qr-dark-picker').value || '#000000';
+  const lightColor = document.getElementById('qr-light-picker').value || '#ffffff';
+  const container = document.getElementById('qr-canvas');
+  container.innerHTML = '';
+  new QRCode(container, {
+    text: result.data,
+    width: 220, height: 220,
+    colorDark: darkColor, colorLight: lightColor,
+    correctLevel: QRCode.CorrectLevel.H
+  });
+  document.getElementById('qr-type-label').textContent = result.label;
+  document.getElementById('qr-value-display').textContent = result.display;
+  document.getElementById('qr-output').classList.add('visible');
+}
+
+function syncColor(pickerId, hexId) {
+  const picker = document.getElementById(pickerId);
+  const hex = document.getElementById(hexId);
+  picker.addEventListener('input', () => { hex.value = picker.value; });
+  hex.addEventListener('input', () => {
+    const v = hex.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) picker.value = v;
+  });
+  hex.addEventListener('blur', () => {
+    let v = hex.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) { hex.value = v; picker.value = v; }
+    else { hex.value = picker.value; }
+  });
+}
+
+syncColor('qr-dark-picker', 'qr-dark-hex');
+syncColor('qr-light-picker', 'qr-light-hex');
+
+function getFilename(ext) {
+  const raw = document.getElementById('filename-input').value.trim();
+  return (raw || 'qrcode').replace(/\.[^/.]+$/, '') + '.' + ext;
+}
+
+function getSourceCanvas() {
+  return document.getElementById('qr-canvas').querySelector('canvas');
+}
+
+function downloadQR(format) {
+  const srcCanvas = getSourceCanvas();
+  if (!srcCanvas) { alert('Genera prima un QR code.'); return; }
+  const size = 512;
+  const out = document.createElement('canvas');
+  out.width = size; out.height = size;
+  const ctx = out.getContext('2d');
+
+  if (format === 'png-transparent') {
+    const tmp = document.createElement('canvas');
+    tmp.width = srcCanvas.width; tmp.height = srcCanvas.height;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(srcCanvas, 0, 0);
+    const imgData = tctx.getImageData(0, 0, tmp.width, tmp.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 200 && d[i+1] > 200 && d[i+2] > 200) d[i+3] = 0;
+    }
+    tctx.putImageData(imgData, 0, 0);
+    ctx.drawImage(tmp, 0, 0, size, size);
+    trigger(out.toDataURL('image/png'), getFilename('png'));
+
+  } else if (format === 'jpg') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(srcCanvas, 0, 0, size, size);
+    trigger(out.toDataURL('image/jpeg', 0.95), getFilename('jpg'));
+
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(srcCanvas, 0, 0, size, size);
+    const src = out.toDataURL('image/png');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image href="${src}" x="0" y="0" width="${size}" height="${size}"/></svg>`;
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    trigger(url, getFilename('svg'));
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+}
+
+function trigger(href, filename) {
+  const a = document.createElement('a');
+  a.download = filename; a.href = href; a.click();
+}
+
+document.getElementById('url-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') generate();
+});
+</script>
+</body>
+</html>
